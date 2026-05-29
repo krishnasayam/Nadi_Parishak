@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>✨ Ayurvedic Pulse Monitor | Force Refresh Reset + Fresh Fetch</title>
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
+    <!-- Font Awesome 6 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Poppins', 'Segoe UI', 'Inter', system-ui, sans-serif;
+        }
+
+        body {
+            background: radial-gradient(circle at 10% 30%, #f9e6cf, #ffd6b0);
+            padding: 28px 24px;
+            min-height: 100vh;
+        }
+
+        .dashboard {
+            max-width: 1480px;
+            margin: 0 auto;
+            background: linear-gradient(135deg, rgba(255, 248, 235, 0.92), rgba(255, 240, 220, 0.88));
+            backdrop-filter: blur(2px);
+            border-radius: 64px;
+            box-shadow: 0 30px 50px rgba(0, 0, 0, 0.2), 0 8px 20px rgba(0, 0, 0, 0.1);
+            padding: 1.8rem 2rem 2rem;
+            border: 1px solid #ffe6c7;
+        }
+
+        .header-flex {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            margin-bottom: 12px;
+        }
+
+        h1 {
+            font-size: 2.4rem;
+            font-weight: 800;
+            background: linear-gradient(125deg, #c2571a, #e07c3c, #b4892c, #6f4f2e);
+            background-clip: text;
+            -webkit-background-clip: text;
+            color: transparent;
+            text-shadow: 2px 2px 12px rgba(255,165,60,0.3);
+            display: inline-flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .live-badge {
+            background: linear-gradient(95deg, #1e6f3f, #2b9348);
+            color: #fff7e8;
+            padding: 8px 22px;
+            border-radius: 60px;
+            font-weight: 700;
+            font-size: 0.85rem;
+            box-shadow: 0 6px 14px rgba(33,150,83,0.3);
+        }
+
+        .subhead {
+            background: #ffe6cfc9;
+            border-radius: 40px;
+            padding: 8px 20px;
+            width: fit-content;
+            margin-bottom: 28px;
+            font-weight: 500;
+            color: #854d27;
+            border-left: 5px solid #f4a261;
+        }
+
+        .instructions {
+            background: linear-gradient(115deg, #fff3e2, #ffe8d4);
+            border-radius: 48px;
+            padding: 1rem 1.8rem;
+            margin-bottom: 36px;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            border: 1px solid #ffdcb5;
+        }
+
+        .steps {
+            display: flex;
+            gap: 1.5rem;
+            flex-wrap: wrap;
+        }
+
+        .steps span {
+            background: linear-gradient(145deg, #f0dfca, #f7e5cf);
+            padding: 8px 22px;
+            border-radius: 50px;
+            font-weight: 600;
+            color: #9b5a2c;
+            font-size: 0.85rem;
+        }
+
+        .dosha-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 28px;
+            margin-bottom: 48px;
+        }
+
+        .dosha-card {
+            flex: 1;
+            min-width: 190px;
+            border-radius: 40px;
+            padding: 1.6rem 1rem;
+            text-align: center;
+            box-shadow: 0 20px 30px -10px rgba(0,0,0,0.15);
+            backdrop-filter: blur(4px);
+        }
+        .dosha-card.vata { background: radial-gradient(ellipse at 30% 40%, #c8e7f5, #b0d4ee); border: 2px solid #ffffffcc; }
+        .dosha-card.pitta { background: radial-gradient(ellipse at 70% 20%, #ffd5a4, #ffbc7a); border: 2px solid #fff0bc; }
+        .dosha-card.kapha { background: radial-gradient(ellipse at 30% 60%, #ccdfb8, #b8cf9a); border: 2px solid #eaffcf; }
+
+        .dosha-name { font-size: 2.4rem; font-weight: 800; }
+        .vata .dosha-name { color: #1f5e7a; }
+        .pitta .dosha-name { color: #bb5e00; }
+        .kapha .dosha-name { color: #4c6b2f; }
+
+        .dosha-percent {
+            font-size: 3.2rem;
+            font-weight: 900;
+            margin: 14px 0;
+            background: rgba(0,0,0,0.08);
+            border-radius: 70px;
+            display: inline-block;
+            padding: 5px 25px;
+        }
+
+        .trends-section {
+            background: rgba(255, 252, 240, 0.8);
+            backdrop-filter: blur(5px);
+            border-radius: 48px;
+            padding: 1.8rem;
+            margin-bottom: 36px;
+            border: 1px solid #ffefcf;
+        }
+
+        .graphs-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 28px;
+        }
+        .graph-container {
+            flex: 1;
+            background: rgba(255, 250, 240, 0.9);
+            border-radius: 34px;
+            padding: 16px 12px;
+            box-shadow: 0 12px 22px rgba(0,0,0,0.1);
+        }
+        .trend-stats {
+            display: flex;
+            justify-content: space-between;
+            font-weight: 700;
+            font-size: 0.75rem;
+            background: #fff5e5;
+            border-radius: 60px;
+            padding: 8px 14px;
+            margin-top: 12px;
+        }
+
+        .sensor-panel {
+            background: linear-gradient(105deg, #ffe6cf, #ffefdb);
+            border-radius: 48px;
+            padding: 1.6rem;
+            margin-bottom: 30px;
+        }
+        .sensor-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 22px;
+            margin-top: 20px;
+        }
+        .sensor-item {
+            flex: 1;
+            border-radius: 36px;
+            padding: 18px 20px;
+            transition: all 0.2s;
+            border: 1px solid rgba(255,255,210,0.7);
+        }
+        .sensor-item.vata-sensor { background: #cae3ef; box-shadow: 0 8px 14px #9abfd1; }
+        .sensor-item.pitta-sensor { background: #ffddb5; box-shadow: 0 8px 14px #f6bc7c; }
+        .sensor-item.kapha-sensor { background: #daebc2; box-shadow: 0 8px 14px #aec38b; }
+
+        .sensor-title {
+            font-weight: 800;
+            font-size: 1.3rem;
+            margin-bottom: 18px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .sensor-metrics {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            font-size: 0.9rem;
+        }
+        .metric-label { font-weight: 700; color: #4d301b; }
+        .metric-value { font-weight: 800; background: #fffbe6; padding: 2px 10px; border-radius: 28px; display: inline-block; }
+        .finger-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: #fff0db;
+            padding: 4px 12px;
+            border-radius: 40px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            margin-top: 12px;
+        }
+        .action-buttons {
+            display: flex;
+            gap: 20px;
+            justify-content: flex-end;
+            flex-wrap: wrap;
+        }
+        button {
+            border: none;
+            padding: 12px 26px;
+            border-radius: 60px;
+            font-weight: 700;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 12px;
+            background: #ffffffc9;
+            backdrop-filter: blur(5px);
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            color: #5a3a22;
+        }
+        button:hover { transform: scale(0.96); background: #ffffff; }
+        button:active { transform: scale(0.94); }
+        .footer-info {
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            margin-top: 30px;
+            padding-top: 16px;
+            border-top: 2px dashed #e7c8a5;
+            font-size: 0.7rem;
+            font-weight: 600;
+            color: #a86f3c;
+        }
+        canvas { max-height: 180px; }
+        .reset-flash {
+            animation: quickFlash 0.5s ease-out;
+        }
+        @keyframes quickFlash {
+            0% { background: rgba(255, 200, 100, 0.5); }
+            100% { background: transparent; }
+        }
+        @media (max-width: 780px) { .dashboard { padding: 1.2rem; } .dosha-percent { font-size: 2rem; } }
+    </style>
+</head>
+<body>
+<div class="dashboard">
+    <div class="header-flex">
+        <div>
+            <h1><i class="fas fa-hand-sparkles"></i> Ayurvedic Pulse Monitor <i class="fas fa-temperature-high"></i></h1>
+            <div class="subhead"><i class="fas fa-database"></i> Nadi Pariksha | Force Refresh → Full Reset + Fresh Data</div>
+        </div>
+        <div class="live-badge"><i class="fas fa-circle"></i> REAL-TIME · Auto-sync</div>
+    </div>
+
+    <div class="instructions">
+        <div class="steps">
+            <span><i class="fas fa-fingerprint"></i> VATA </span>
+            <span><i class="fas fa-fingerprint"></i> PITTA </span>
+            <span><i class="fas fa-fingerprint"></i> KAPHA </span>
+            <span><i class="fas fa-temperature-low"></i> DHT11 </span>
+        </div>
+        <div><i class="fas fa-cloud-upload-alt"></i> <strong>Data from WebServer</strong> </div>
+    </div>
+
+    <!-- DOSHA CARDS -->
+    <div class="dosha-row">
+        <div class="dosha-card vata"><div class="dosha-name"><i class="fas fa-wind"></i> VATA</div><div class="dosha-percent" id="vataPercent">--%</div><div class="dosha-elements"><i class="fas fa-globe"></i> Air & Space</div></div>
+        <div class="dosha-card pitta"><div class="dosha-name"><i class="fas fa-fire"></i> PITTA</div><div class="dosha-percent" id="pittaPercent">--%</div><div class="dosha-elements"><i class="fas fa-water"></i> Fire & Water</div></div>
+        <div class="dosha-card kapha"><div class="dosha-name"><i class="fas fa-mountain"></i> KAPHA</div><div class="dosha-percent" id="kaphaPercent">--%</div><div class="dosha-elements"><i class="fas fa-leaf"></i> Earth & Water</div></div>
+    </div>
+
+    <!-- TRENDS GRAPHS -->
+    <div class="trends-section">
+        <div style="display:flex; justify-content:space-between; flex-wrap:wrap; margin-bottom:20px; font-weight:800;">
+            <span><i class="fas fa-chart-line"></i> 🌊 Dosha Trends (last 30 readings)</span>
+            <span id="updateTimeBadge" style="font-size:0.7rem; background:#efe0cd; padding:4px 14px; border-radius:30px;"><i class="far fa-clock"></i> waiting...</span>
+        </div>
+        <div class="graphs-grid">
+            <div class="graph-container"><canvas id="vataChart" height="150"></canvas><div class="trend-stats" id="vataStats"><span>Min: --%</span><span>Avg: --%</span><span>Max: --%</span></div></div>
+            <div class="graph-container"><canvas id="pittaChart" height="150"></canvas><div class="trend-stats" id="pittaStats"><span>Min: --%</span><span>Avg: --%</span><span>Max: --%</span></div></div>
+            <div class="graph-container"><canvas id="kaphaChart" height="150"></canvas><div class="trend-stats" id="kaphaStats"><span>Min: --%</span><span>Avg: --%</span><span>Max: --%</span></div></div>
+        </div>
+    </div>
+
+    <!-- SENSOR PANEL (NO TEMPERATURE STATUS, ONLY FINGER DETECTION) -->
+    <div class="sensor-panel">
+        <div style="font-weight:800; font-size:1.2rem; margin-bottom:6px;"><i class="fas fa-microchip"></i> Live Sensor Data</div>
+        <div class="sensor-grid">
+            <div class="sensor-item vata-sensor">
+                <div class="sensor-title"><i class="fas fa-dot-circle"></i> Vata Sensor </div>
+                <div class="sensor-metrics">
+                    <span class="metric-label">💓 BPM:</span><span id="vataBpm" class="metric-value">---</span>
+                    <span class="metric-label">⚡ Strength:</span><span id="vataStrength" class="metric-value">---</span>
+                    <span class="metric-label">🔄 Regularity:</span><span id="vataReg" class="metric-value">---</span>
+                    <span class="metric-label">📊 Raw ADC:</span><span id="vataRaw" class="metric-value">---</span>
+                </div>
+                <div class="finger-badge" id="vataFingerStatus"><i class="fas fa-hand-peace"></i> Finger: ---</div>
+            </div>
+            <div class="sensor-item pitta-sensor">
+                <div class="sensor-title"><i class="fas fa-fire"></i> Pitta Sensor </div>
+                <div class="sensor-metrics">
+                    <span class="metric-label">💓 BPM:</span><span id="pittaBpm" class="metric-value">---</span>
+                    <span class="metric-label">⚡ Strength:</span><span id="pittaStrength" class="metric-value">---</span>
+                    <span class="metric-label">🔄 Regularity:</span><span id="pittaReg" class="metric-value">---</span>
+                    <span class="metric-label">📊 Raw ADC:</span><span id="pittaRaw" class="metric-value">---</span>
+                </div>
+                <div class="finger-badge" id="pittaFingerStatus"><i class="fas fa-hand-peace"></i> Finger: ---</div>
+            </div>
+            <div class="sensor-item kapha-sensor">
+                <div class="sensor-title"><i class="fas fa-leaf"></i> Kapha Sensor </div>
+                <div class="sensor-metrics">
+                    <span class="metric-label">💓 BPM:</span><span id="kaphaBpm" class="metric-value">---</span>
+                    <span class="metric-label">⚡ Strength:</span><span id="kaphaStrength" class="metric-value">---</span>
+                    <span class="metric-label">🔄 Regularity:</span><span id="kaphaReg" class="metric-value">---</span>
+                    <span class="metric-label">📊 Raw ADC:</span><span id="kaphaRaw" class="metric-value">---</span>
+                </div>
+                <div class="finger-badge" id="kaphaFingerStatus"><i class="fas fa-hand-peace"></i> Finger: ---</div>
+            </div>
+        </div>
+        <!-- Environment row (shows temp/humidity, no extra status) -->
+        <div style="margin-top: 24px; background: #fef3e6; border-radius: 40px; padding: 16px 20px; display: flex; gap: 30px; flex-wrap: wrap;">
+            <div><i class="fas fa-thermometer-half"></i>Temperature: <strong id="envTemp">-- °C</strong></div>
+           
+            <div><i class="fas fa-dharmachakra"></i> Dominant Dosha: <strong id="dominantDosha">--</strong></div>
+            <div><i class="fas fa-clock"></i> Last Sync: <span id="lastSyncTime">--</span></div>
+        </div>
+    </div>
+
+    <div class="action-buttons">
+        <button id="forceRefreshBtn"><i class="fas fa-sync-alt"></i> 🔄 FORCE REFRESH (Reset + Wait 2s)</button>
+        <button id="resetGraphBtn"><i class="fas fa-chart-simple"></i> Reset Graphs Only</button>
+    </div>
+
+    <div class="footer-info">
+        <span><i class="fas fa-wifi"></i> ✅ WebServer Connected · Real-time listener active</span>
+        <span><i class="fas fa-chart-line"></i> Force Refresh: clears all values → 2 sec delay → fresh Web-Server fetch</span>
+        <span><i class="fas fa-microchip"></i> Path: /Nadi_Pariksha (Sensors, Dosha_Analysis, Environment)</span>
+    </div>
+</div>
+
+<script>
+    // -------------------- FIREBASE CONFIGURATION (REAL CREDENTIALS) --------------------
+    const firebaseConfig = {
+        apiKey: "AIzaSyDYaIZwUtkPVY8uTLB0OmZbcdED0ijEo7M",
+        authDomain: "project-2625a.firebaseapp.com",
+        databaseURL: "https://project-2625a-default-rtdb.firebaseio.com",
+        projectId: "project-2625a",
+        storageBucket: "project-2625a.firebasestorage.app",
+        messagingSenderId: "373825879038",
+        appId: "1:373825879038:web:7e3f5bb98130219f0a5eaf"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const database = firebase.database();
+    
+    // Chart instances & history
+    let vataChart, pittaChart, kaphaChart;
+    let vataHistory = [];
+    let pittaHistory = [];
+    let kaphaHistory = [];
+    const MAX_HISTORY = 30;
+    
+    // DOM elements
+    const vataPercentEl = document.getElementById('vataPercent');
+    const pittaPercentEl = document.getElementById('pittaPercent');
+    const kaphaPercentEl = document.getElementById('kaphaPercent');
+    const vataBpmEl = document.getElementById('vataBpm');
+    const vataStrengthEl = document.getElementById('vataStrength');
+    const vataRegEl = document.getElementById('vataReg');
+    const vataRawEl = document.getElementById('vataRaw');
+    const pittaBpmEl = document.getElementById('pittaBpm');
+    const pittaStrengthEl = document.getElementById('pittaStrength');
+    const pittaRegEl = document.getElementById('pittaReg');
+    const pittaRawEl = document.getElementById('pittaRaw');
+    const kaphaBpmEl = document.getElementById('kaphaBpm');
+    const kaphaStrengthEl = document.getElementById('kaphaStrength');
+    const kaphaRegEl = document.getElementById('kaphaReg');
+    const kaphaRawEl = document.getElementById('kaphaRaw');
+    const envTempEl = document.getElementById('envTemp');
+   
+    const dominantDoshaEl = document.getElementById('dominantDosha');
+    const lastSyncTimeSpan = document.getElementById('lastSyncTime');
+    const vataFingerStatus = document.getElementById('vataFingerStatus');
+    const pittaFingerStatus = document.getElementById('pittaFingerStatus');
+    const kaphaFingerStatus = document.getElementById('kaphaFingerStatus');
+    const updateTimeBadge = document.getElementById('updateTimeBadge');
+    
+    // Helper: update chart stats
+    function updateStatsForHistory(historyArr, elementId) {
+        if (!historyArr.length) {
+            document.getElementById(elementId).innerHTML = `<span>Min: --%</span><span>Avg: --%</span><span>Max: --%</span>`;
+            return;
+        }
+        let minVal = Math.min(...historyArr);
+        let maxVal = Math.max(...historyArr);
+        let avgVal = historyArr.reduce((a,b)=>a+b,0)/historyArr.length;
+        document.getElementById(elementId).innerHTML = `<span>🔽 Min: ${minVal.toFixed(1)}%</span> <span>📊 Avg: ${avgVal.toFixed(1)}%</span> <span>🔼 Max: ${maxVal.toFixed(1)}%</span>`;
+    }
+    
+    function refreshCharts() {
+        if (vataChart) { vataChart.data.datasets[0].data = [...vataHistory]; vataChart.update('none'); }
+        if (pittaChart) { pittaChart.data.datasets[0].data = [...pittaHistory]; pittaChart.update('none'); }
+        if (kaphaChart) { kaphaChart.data.datasets[0].data = [...kaphaHistory]; kaphaChart.update('none'); }
+        updateStatsForHistory(vataHistory, 'vataStats');
+        updateStatsForHistory(pittaHistory, 'pittaStats');
+        updateStatsForHistory(kaphaHistory, 'kaphaStats');
+    }
+    
+    function addDoshaReading(v, p, k) {
+        if (isNaN(v) || isNaN(p) || isNaN(k)) return;
+        vataHistory.push(v);
+        pittaHistory.push(p);
+        kaphaHistory.push(k);
+        if (vataHistory.length > MAX_HISTORY) vataHistory.shift();
+        if (pittaHistory.length > MAX_HISTORY) pittaHistory.shift();
+        if (kaphaHistory.length > MAX_HISTORY) kaphaHistory.shift();
+        refreshCharts();
+    }
+    
+    // Reset graphs only (keep current displayed dosha percentages)
+    function resetGraphsOnly() {
+        let curV = parseFloat(vataPercentEl.innerText);
+        let curP = parseFloat(pittaPercentEl.innerText);
+        let curK = parseFloat(kaphaPercentEl.innerText);
+        if (isNaN(curV)) curV = 33;
+        if (isNaN(curP)) curP = 33;
+        if (isNaN(curK)) curK = 34;
+        vataHistory = Array(MAX_HISTORY).fill(curV);
+        pittaHistory = Array(MAX_HISTORY).fill(curP);
+        kaphaHistory = Array(MAX_HISTORY).fill(curK);
+        refreshCharts();
+        updateTimeBadge.innerHTML = `<i class="fas fa-chart-line"></i> Graphs reset to current values`;
+        setTimeout(() => {
+            if(lastSyncTimeSpan.innerText !== '--')
+                updateTimeBadge.innerHTML = `<i class="far fa-clock"></i> last sync: ${lastSyncTimeSpan.innerText}`;
+        }, 1800);
+    }
+    
+    // FULL RESET: clear all UI to placeholder, clear histories, show reset state
+    function fullUIRest() {
+        // Dosha percentages
+        vataPercentEl.innerText = '--%';
+        pittaPercentEl.innerText = '--%';
+        kaphaPercentEl.innerText = '--%';
+        // Sensors metrics
+        vataBpmEl.innerText = '---';
+        vataStrengthEl.innerText = '---';
+        vataRegEl.innerText = '---';
+        vataRawEl.innerText = '---';
+        pittaBpmEl.innerText = '---';
+        pittaStrengthEl.innerText = '---';
+        pittaRegEl.innerText = '---';
+        pittaRawEl.innerText = '---';
+        kaphaBpmEl.innerText = '---';
+        kaphaStrengthEl.innerText = '---';
+        kaphaRegEl.innerText = '---';
+        kaphaRawEl.innerText = '---';
+        // Environment
+        envTempEl.innerText = '-- °C';
+      
+        dominantDoshaEl.innerText = '--';
+        // Finger status placeholders (no temperature reading)
+        vataFingerStatus.innerHTML = `<i class="fas fa-hand-peace"></i> Finger: ---`;
+        pittaFingerStatus.innerHTML = `<i class="fas fa-hand-peace"></i> Finger: ---`;
+        kaphaFingerStatus.innerHTML = `<i class="fas fa-hand-peace"></i> Finger: ---`;
+        lastSyncTimeSpan.innerText = '--';
+        
+        // Clear histories
+        vataHistory = [];
+        pittaHistory = [];
+        kaphaHistory = [];
+        refreshCharts(); // charts become empty
+        
+        // Update badge
+        updateTimeBadge.innerHTML = `<i class="fas fa-spinner fa-pulse"></i> Reset complete · fetching fresh after 2s...`;
+    }
+    
+    // Fetch fresh snapshot and update dashboard (without extra temp status messages)
+    function fetchAndUpdateFromFirebase() {
+        const nadiRef = database.ref('/Nadi_Pariksha');
+        nadiRef.get().then((snapshot) => {
+            if (snapshot.exists()) {
+                const data = snapshot.val();
+                // Extract data
+                let doshaAnalysis = data.Dosha_Analysis || {};
+                let vataPct = doshaAnalysis.Vata_Percentage;
+                let pittaPct = doshaAnalysis.Pitta_Percentage;
+                let kaphaPct = doshaAnalysis.Kapha_Percentage;
+                let dominant = doshaAnalysis.Dominant_Dosha || '--';
+                
+                let environment = data.Environment || {};
+                let temperature = environment.Temperature_C;
+             
+                
+                let sensors = data.Sensors || {};
+                let vataSensor = sensors.Vata || {};
+                let pittaSensor = sensors.Pitta || {};
+                let kaphaSensor = sensors.Kapha || {};
+                
+                // Update Dosha UI
+                if (vataPct !== undefined) vataPercentEl.innerText = vataPct.toFixed(1) + '%';
+                if (pittaPct !== undefined) pittaPercentEl.innerText = pittaPct.toFixed(1) + '%';
+                if (kaphaPct !== undefined) kaphaPercentEl.innerText = kaphaPct.toFixed(1) + '%';
+                dominantDoshaEl.innerText = dominant;
+                
+                // Environment
+                if (temperature !== undefined) envTempEl.innerText = temperature.toFixed(1) + ' °C';
+               
+                
+                // VATA sensor
+                if (vataSensor.BPM !== undefined) vataBpmEl.innerText = vataSensor.BPM.toFixed(1) + ' BPM';
+                if (vataSensor.Strength !== undefined) vataStrengthEl.innerText = vataSensor.Strength.toFixed(1) + '%';
+                if (vataSensor.Regularity !== undefined) vataRegEl.innerText = vataSensor.Regularity.toFixed(1) + '%';
+                if (vataSensor.RawValue !== undefined) vataRawEl.innerText = vataSensor.RawValue;
+                let vFinger = (vataSensor.FingerDetected !== undefined) ? (vataSensor.FingerDetected ? '✅ Detected' : '❌ No finger') : '---';
+                vataFingerStatus.innerHTML = `<i class="fas fa-hand-peace"></i> Finger: ${vFinger}`;
+                
+                // PITTA sensor
+                if (pittaSensor.BPM !== undefined) pittaBpmEl.innerText = pittaSensor.BPM.toFixed(1) + ' BPM';
+                if (pittaSensor.Strength !== undefined) pittaStrengthEl.innerText = pittaSensor.Strength.toFixed(1) + '%';
+                if (pittaSensor.Regularity !== undefined) pittaRegEl.innerText = pittaSensor.Regularity.toFixed(1) + '%';
+                if (pittaSensor.RawValue !== undefined) pittaRawEl.innerText = pittaSensor.RawValue;
+                let pFinger = (pittaSensor.FingerDetected !== undefined) ? (pittaSensor.FingerDetected ? '✅ Detected' : '❌ No finger') : '---';
+                pittaFingerStatus.innerHTML = `<i class="fas fa-hand-peace"></i> Finger: ${pFinger}`;
+                
+                // KAPHA sensor
+                if (kaphaSensor.BPM !== undefined) kaphaBpmEl.innerText = kaphaSensor.BPM.toFixed(1) + ' BPM';
+                if (kaphaSensor.Strength !== undefined) kaphaStrengthEl.innerText = kaphaSensor.Strength.toFixed(1) + '%';
+                if (kaphaSensor.Regularity !== undefined) kaphaRegEl.innerText = kaphaSensor.Regularity.toFixed(1) + '%';
+                if (kaphaSensor.RawValue !== undefined) kaphaRawEl.innerText = kaphaSensor.RawValue;
+                let kFinger = (kaphaSensor.FingerDetected !== undefined) ? (kaphaSensor.FingerDetected ? '✅ Detected' : '❌ No finger') : '---';
+                kaphaFingerStatus.innerHTML = `<i class="fas fa-hand-peace"></i> Finger: ${kFinger}`;
+                
+                // Add to history if all dosha percentages present
+                if (vataPct !== undefined && pittaPct !== undefined && kaphaPct !== undefined) {
+                    // Clear existing history to avoid mixing old data? The requirement: reset all then get new reading.
+                    // We already cleared histories in fullUIRest, now we add the fresh reading.
+                    addDoshaReading(vataPct, pittaPct, kaphaPct);
+                }
+                
+                let now = new Date();
+                let timeStr = now.toLocaleTimeString();
+                lastSyncTimeSpan.innerText = timeStr;
+                updateTimeBadge.innerHTML = `<i class="far fa-clock"></i> Fresh data loaded: ${timeStr}`;
+            } else {
+                updateTimeBadge.innerHTML = `<i class="fas fa-database"></i> No data at /Nadi_Pariksha. Awaiting ESP32.`;
+            }
+        }).catch((err) => {
+            console.error("Force refresh fetch error:", err);
+            updateTimeBadge.innerHTML = `<i class="fas fa-exclamation-triangle"></i> Firebase fetch failed.`;
+        });
+    }
+    
+    // FORCE REFRESH: Reset everything, wait 2 seconds, then fetch brand new reading
+    let refreshTimeout = null;
+    function forceRefreshWithDelay() {
+        // Clear any pending timeout
+        if (refreshTimeout) clearTimeout(refreshTimeout);
+        
+        // Add visual flash
+        const dashboardDiv = document.querySelector('.dashboard');
+        dashboardDiv.classList.add('reset-flash');
+        setTimeout(() => dashboardDiv.classList.remove('reset-flash'), 500);
+        
+        // STEP 1: Full UI reset (clear all displayed values, histories, graphs)
+        fullUIRest();
+        
+        // STEP 2: After 2 seconds, fetch latest Firebase data and repopulate
+        refreshTimeout = setTimeout(() => {
+            fetchAndUpdateFromFirebase();
+            refreshTimeout = null;
+        }, 2000);
+    }
+    
+    // Persistent realtime listener (updates live but does NOT interfere with force refresh reset cycle)
+    function initFirebaseListener() {
+        const nadiRef = database.ref('/Nadi_Pariksha');
+        nadiRef.on('value', (snapshot) => {
+            if (snapshot.exists() && vataHistory.length > 0) {
+                // Only auto-update if we already have history (i.e., not in fully reset blank state)
+                // Also we don't want to override just after force refresh? But we can still update gradually.
+                const data = snapshot.val();
+                let dosha = data.Dosha_Analysis || {};
+                let v = dosha.Vata_Percentage;
+                let p = dosha.Pitta_Percentage;
+                let k = dosha.Kapha_Percentage;
+                if (v !== undefined && p !== undefined && k !== undefined && !isNaN(v) && !isNaN(p) && !isNaN(k)) {
+                    // Add new point to history (live streaming)
+                    addDoshaReading(v, p, k);
+                }
+                // Also reflect latest sensor & environment values (non-destructive)
+                const sensors = data.Sensors || {};
+                const env = data.Environment || {};
+                if (sensors.Vata) {
+                    if (sensors.Vata.BPM !== undefined) vataBpmEl.innerText = sensors.Vata.BPM.toFixed(1)+' BPM';
+                    if (sensors.Vata.Strength !== undefined) vataStrengthEl.innerText = sensors.Vata.Strength.toFixed(1)+'%';
+                    if (sensors.Vata.Regularity !== undefined) vataRegEl.innerText = sensors.Vata.Regularity.toFixed(1)+'%';
+                    if (sensors.Vata.RawValue !== undefined) vataRawEl.innerText = sensors.Vata.RawValue;
+                    vataFingerStatus.innerHTML = `<i class="fas fa-hand-peace"></i> Finger: ${sensors.Vata.FingerDetected ? '✅ Detected' : '❌ No finger'}`;
+                }
+                if (sensors.Pitta) {
+                    pittaBpmEl.innerText = sensors.Pitta.BPM?.toFixed(1)+' BPM' || '---';
+                    pittaStrengthEl.innerText = sensors.Pitta.Strength?.toFixed(1)+'%' || '---';
+                    pittaRegEl.innerText = sensors.Pitta.Regularity?.toFixed(1)+'%' || '---';
+                    pittaRawEl.innerText = sensors.Pitta.RawValue || '---';
+                    pittaFingerStatus.innerHTML = `<i class="fas fa-hand-peace"></i> Finger: ${sensors.Pitta.FingerDetected ? '✅ Detected' : '❌ No finger'}`;
+                }
+                if (sensors.Kapha) {
+                    kaphaBpmEl.innerText = sensors.Kapha.BPM?.toFixed(1)+' BPM' || '---';
+                    kaphaStrengthEl.innerText = sensors.Kapha.Strength?.toFixed(1)+'%' || '---';
+                    kaphaRegEl.innerText = sensors.Kapha.Regularity?.toFixed(1)+'%' || '---';
+                    kaphaRawEl.innerText = sensors.Kapha.RawValue || '---';
+                    kaphaFingerStatus.innerHTML = `<i class="fas fa-hand-peace"></i> Finger: ${sensors.Kapha.FingerDetected ? '✅ Detected' : '❌ No finger'}`;
+                }
+                if (env.Temperature_C !== undefined) envTempEl.innerText = env.Temperature_C.toFixed(1)+' °C';
+                
+                if (dosha.Vata_Percentage !== undefined) vataPercentEl.innerText = dosha.Vata_Percentage.toFixed(1)+'%';
+                if (dosha.Pitta_Percentage !== undefined) pittaPercentEl.innerText = dosha.Pitta_Percentage.toFixed(1)+'%';
+                if (dosha.Kapha_Percentage !== undefined) kaphaPercentEl.innerText = dosha.Kapha_Percentage.toFixed(1)+'%';
+                if (dosha.Dominant_Dosha) dominantDoshaEl.innerText = dosha.Dominant_Dosha;
+                lastSyncTimeSpan.innerText = new Date().toLocaleTimeString();
+                if (vataHistory.length > 0) {
+                    updateTimeBadge.innerHTML = `<i class="far fa-clock"></i> live: ${new Date().toLocaleTimeString()}`;
+                }
+            } else if (snapshot.exists() && vataHistory.length === 0) {
+                // Edge case: after reset we might have snapshot but history zero: then populate from scratch
+                fetchAndUpdateFromFirebase();
+            }
+        }, (error) => {
+            console.error("Listener error:", error);
+        });
+    }
+    
+    // Initialize Charts (empty to start)
+    function initCharts() {
+        const opts = {
+            responsive: true,
+            maintainAspectRatio: true,
+            plugins: { legend: { display: false }, tooltip: { callbacks: { label: (ctx) => `${ctx.raw.toFixed(1)}%` } } },
+            scales: { y: { min: 0, max: 100, grid: { color: '#eeddbb' }, title: { display: true, text: 'Dosha %', color: '#8b6946' } }, x: { ticks: { display: false } } }
+        };
+        vataChart = new Chart(document.getElementById('vataChart'), { type: 'line', data: { labels: Array(MAX_HISTORY).fill(''), datasets: [{ label: 'Vata', data: [], borderColor: '#2d7f9e', backgroundColor: 'rgba(45,127,158,0.2)', borderWidth: 3, tension: 0.2, fill: true, pointRadius: 2 }] }, options: opts });
+        pittaChart = new Chart(document.getElementById('pittaChart'), { type: 'line', data: { labels: Array(MAX_HISTORY).fill(''), datasets: [{ label: 'Pitta', data: [], borderColor: '#e28743', backgroundColor: 'rgba(226,135,67,0.2)', borderWidth: 3, tension: 0.2, fill: true, pointRadius: 2 }] }, options: opts });
+        kaphaChart = new Chart(document.getElementById('kaphaChart'), { type: 'line', data: { labels: Array(MAX_HISTORY).fill(''), datasets: [{ label: 'Kapha', data: [], borderColor: '#78a55a', backgroundColor: 'rgba(120,165,90,0.2)', borderWidth: 3, tension: 0.2, fill: true, pointRadius: 2 }] }, options: opts });
+    }
+    
+    // Event bindings
+    document.getElementById('forceRefreshBtn').addEventListener('click', forceRefreshWithDelay);
+    document.getElementById('resetGraphBtn').addEventListener('click', resetGraphsOnly);
+    
+    // Boot sequence
+    initCharts();
+    fullUIRest();        // start clean
+    initFirebaseListener();
+    // After startup, fetch initial data after slight delay to populate (but not interfering)
+    setTimeout(() => {
+        fetchAndUpdateFromFirebase();
+    }, 800);
+</script>
+</body>
+</html>
